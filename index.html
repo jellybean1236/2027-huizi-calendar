@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-HK" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 Daily Reflections · 好日曆</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: rgba(18, 25, 33, 0.78);
+      --text: #f3f6f9;
+      --muted: #b6c2cf;
+      --accent: #e5b567;
+      --border: rgba(255, 255, 255, 0.14);
+      --overlay: linear-gradient(180deg, rgba(10, 14, 20, 0.58) 0%, rgba(10, 14, 20, 0.86) 100%);
+    }
+
+    [data-theme="light"] {
+      --bg: #f4f1ea;
+      --surface: rgba(255, 253, 249, 0.84);
+      --text: #1b2228;
+      --muted: #52606d;
+      --accent: #9c6216;
+      --border: rgba(27, 34, 40, 0.14);
+      --overlay: linear-gradient(180deg, rgba(244, 241, 234, 0.62) 0%, rgba(244, 241, 234, 0.9) 100%);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Segoe UI", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .bg-photo {
+      position: fixed;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      filter: saturate(0.92);
+      z-index: -2;
+      transition: background-image 0.4s ease;
+    }
+
+    .bg-scrim {
+      position: fixed;
+      inset: 0;
+      background: var(--overlay);
+      z-index: -1;
+    }
+
+    .card {
+      width: min(720px, 100%);
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 28px 30px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .date-label {
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .pill {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--accent);
+      background: rgba(229, 181, 103, 0.1);
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    button:hover { background: rgba(128, 128, 128, 0.16); }
+    button:active { transform: scale(0.98); }
+
+    .quote-zh {
+      font-size: clamp(1.55rem, 3.6vw, 2.25rem);
+      line-height: 1.45;
+      font-weight: 600;
+      margin: 0 0 14px;
+    }
+
+    .quote-en {
+      font-size: clamp(1.02rem, 2vw, 1.2rem);
+      line-height: 1.6;
+      color: var(--muted);
+      margin: 0 0 20px;
+    }
+
+    .author {
+      font-size: 0.92rem;
+      color: var(--accent);
+      margin-bottom: 24px;
+    }
+
+    .footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div id="bgPhoto" class="bg-photo" aria-hidden="true"></div>
+  <div class="bg-scrim" aria-hidden="true"></div>
+
+  <main class="card">
+    <div class="topbar">
+      <div class="meta">
+        <span id="dateLabel" class="date-label">2027-01-01</span>
+        <span id="regionPill" class="pill" hidden></span>
+        <span id="holidayPill" class="pill" hidden></span>
+      </div>
+      <div class="controls">
+        <button id="prevBtn" type="button" title="Previous day">← Prev</button>
+        <button id="todayBtn" type="button" title="Jump to today">Today</button>
+        <button id="nextBtn" type="button" title="Next day">Next →</button>
+        <button id="themeBtn" type="button" title="Toggle theme">Theme</button>
+      </div>
+    </div>
+
+    <h1 id="quoteZh" class="quote-zh">載入中…</h1>
+    <p id="quoteEn" class="quote-en">Loading daily reflection…</p>
+    <div id="author" class="author"></div>
+
+    <div class="footer">
+      <span id="caption"></span>
+      <span id="dayIndex"></span>
+    </div>
+  </main>
+
+  <script>
+    const CONFIG = {
+      dataUrl: "./quotes-2027.json",
+      defaultYear: 2027,
+      fallbackRegions: {
+        himalayas: "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1600&q=80",
+        kyoto: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1600&q=80",
+        iceland: "https://images.unsplash.com/photo-1476610182048-b716b8518aae?auto=format&fit=crop&w=1600&q=80",
+        patagonia: "https://images.unsplash.com/photo-1508739773434-c26b3d09e071?auto=format&fit=crop&w=1600&q=80",
+        hongkong: "https://images.unsplash.com/photo-1536599018102-9f803c140fc1?auto=format&fit=crop&w=1600&q=80"
+      }
+    };
+
+    const state = {
+      entries: [],
+      currentKey: null
+    };
+
+    function formatKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function shiftKey(key, deltaDays) {
+      const [y, m, d] = key.split("-").map(Number);
+      const dt = new Date(y, m - 1, d + deltaDays);
+      return formatKey(dt);
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("quote_theme_2027", theme);
+      document.getElementById("themeBtn").textContent = theme === "dark" ? "Light" : "Dark";
+    }
+
+    function findEntry(key) {
+      if (Array.isArray(state.entries)) {
+        return state.entries.find((item) => item.date === key) || null;
+      }
+      return state.entries[key] || null;
+    }
+
+    function render(key) {
+      state.currentKey = key;
+      const entry = findEntry(key) || {
+        date: key,
+        zh: "步履不停，靜待花開。",
+        en: "Steady steps turn distance into clarity.",
+        author: "2027 Archive",
+        region: "himalayas",
+        holiday: ""
+      };
+
+      document.getElementById("dateLabel").textContent = entry.date || key;
+      document.getElementById("quoteZh").textContent = entry.zh || entry.quote_zh || "";
+      document.getElementById("quoteEn").textContent = entry.en || entry.quote_en || "";
+      document.getElementById("author").textContent = entry.author ? `— ${entry.author}` : "";
+
+      const regionPill = document.getElementById("regionPill");
+      const regionKey = (entry.region || "himalayas").toLowerCase();
+      regionPill.textContent = regionKey.toUpperCase();
+      regionPill.hidden = !regionKey;
+
+      const holidayPill = document.getElementById("holidayPill");
+      holidayPill.textContent = entry.holiday || "";
+      holidayPill.hidden = !entry.holiday;
+
+      const bgUrl = entry.photoUrl || entry.image || CONFIG.fallbackRegions[regionKey] || CONFIG.fallbackRegions.himalayas;
+      document.getElementById("bgPhoto").style.backgroundImage = `url("${bgUrl}")`;
+
+      const [y, m, d] = key.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      const start = new Date(y, 0, 1);
+      const dayOfYear = Math.floor((dt - start) / 86400000) + 1;
+      document.getElementById("dayIndex").textContent = `Day ${dayOfYear} / 365`;
+      document.getElementById("caption").textContent = entry.caption || "Traditional Chinese · English";
+    }
+
+    async function init() {
+      const savedTheme = localStorage.getItem("quote_theme_2027") || "dark";
+      applyTheme(savedTheme);
+
+      const now = new Date();
+      const initialKey = now.getFullYear() === CONFIG.defaultYear ? formatKey(now) : `${CONFIG.defaultYear}-01-01`;
+
+      try {
+        const res = await fetch(CONFIG.dataUrl, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        state.entries = json.days || json.quotes || json;
+      } catch (err) {
+        console.warn("Falling back to local placeholder entry:", err);
+        state.entries = {};
+      }
+
+      render(initialKey);
+
+      document.getElementById("prevBtn").addEventListener("click", () => render(shiftKey(state.currentKey, -1)));
+      document.getElementById("nextBtn").addEventListener("click", () => render(shiftKey(state.currentKey, 1)));
+      document.getElementById("todayBtn").addEventListener("click", () => {
+        const n = new Date();
+        render(n.getFullYear() === CONFIG.defaultYear ? formatKey(n) : `${CONFIG.defaultYear}-01-01`);
+      });
+      document.getElementById("themeBtn").addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
